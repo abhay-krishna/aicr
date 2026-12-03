@@ -508,7 +508,8 @@ func mirrorKeys(data []byte, servesTaggedDigests bool) (imageKeys, []mirror.Comp
 			"mirror list holds more than one document. Export it with --format yaml or json")
 	}
 	if len(list.Images) == 0 {
-		return keys, nil, errors.New(errors.ErrCodeInvalidRequest, "mirror list has no images")
+		return keys, nil, errors.New(errors.ErrCodeInvalidRequest,
+			"mirror list has no images. Export it with --format yaml or json")
 	}
 	var warned []mirror.ComponentImages
 	for _, c := range list.Components {

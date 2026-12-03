@@ -528,6 +528,13 @@ func TestRun(t *testing.T) {
 			wantCode: errors.ErrCodeInvalidRequest, wantMsg: "mirror list has no images",
 		},
 		{
+			name: "zarf mirror list",
+			mirror: "apiVersion: zarf.dev/v1alpha1\nkind: ZarfPackageConfig\nmetadata:\n  name: aicr\n" +
+				"components:\n  - name: aicr-images\n    required: true\n    images: [nats:2.10.21-alpine]\n",
+			pods:     []string{workloadPods},
+			wantCode: errors.ErrCodeInvalidRequest, wantMsg: "mirror list has no images. Export it with --format yaml or json",
+		},
+		{
 			name:   "invalid mirror list image",
 			mirror: "images: [\"Bad:Ref:1\"]\n", pods: []string{workloadPods},
 			wantCode: errors.ErrCodeInvalidRequest, wantMsg: `mirror list image "Bad:Ref:1"`,
