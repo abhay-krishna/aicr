@@ -86,8 +86,10 @@ import (
 	"aicr.run/pkg/mirror"
 )
 
-// runtimeIDSchemes are the imageID prefixes container runtimes report before
-// a repository digest.
+// runtimeIDSchemes are the imageID prefixes runtimeDigest strips before a
+// repository digest. Docker reports docker-pullable or docker there.
+// containerd and CRI-O report a bare repository digest, and their schemes,
+// which prefix a containerID, are accepted too.
 var runtimeIDSchemes = []string{"containerd", "cri-o", "docker", "docker-pullable"}
 
 // Exit codes of the command.
