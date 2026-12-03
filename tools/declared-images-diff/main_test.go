@@ -532,7 +532,24 @@ func TestRun(t *testing.T) {
 			mirror: "apiVersion: zarf.dev/v1alpha1\nkind: ZarfPackageConfig\nmetadata:\n  name: aicr\n" +
 				"components:\n  - name: aicr-images\n    required: true\n    images: [nats:2.10.21-alpine]\n",
 			pods:     []string{workloadPods},
-			wantCode: errors.ErrCodeInvalidRequest, wantMsg: "mirror list has no images. Export it with --format yaml or json",
+			wantCode: errors.ErrCodeInvalidRequest,
+			wantMsg:  "mirror list is a zarf.dev/v1alpha1 document. Export it with --format yaml or json",
+		},
+		{
+			name: "hauler mirror list without charts",
+			mirror: "apiVersion: content.hauler.cattle.io/v1\nkind: Images\nmetadata:\n  name: aicr-images\n" +
+				"spec:\n  images:\n    - name: nats:2.10.21-alpine\n",
+			pods:     []string{workloadPods},
+			wantCode: errors.ErrCodeInvalidRequest,
+			wantMsg:  "mirror list is a content.hauler.cattle.io/v1 document. Export it with --format yaml or json",
+		},
+		{
+			name: "mirror list whose every component warned",
+			mirror: "images: []\ncomponents:\n  - component: gpu-operator\n    type: helm\n    images: []\n" +
+				"    warnings: [\"helm template failed: boom\"]\n",
+			pods:     []string{workloadPods},
+			wantCode: errors.ErrCodeInvalidRequest,
+			wantMsg:  `mirror list has no images, and its discovery warned ["gpu-operator: helm template failed: boom"]`,
 		},
 		{
 			name:   "invalid mirror list image",

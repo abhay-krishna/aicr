@@ -587,14 +587,15 @@ go build -o "$OUT/declared-images-diff" ./tools/declared-images-diff
 ```
 
 The export needs `list` on pods, which the built-in `view` ClusterRole grants
-when bound cluster-wide. The export
-holds pod specs, including inline environment values, so keep it out of the
-repository and remove `$OUT` afterward.
+when bound cluster-wide. The export holds pod specs, including inline
+environment values, so keep it out of the repository and remove `$OUT`
+afterward.
 
 The tool exits 0 when every image is covered, and 1 after printing those
 that are not. It exits 2 on an invalid argument, an input it cannot read
-within 30 seconds, parse or compare, no container in any input, or a failed
-write to stdout. Build the binary, since `go run` exits 1 for both 1 and 2.
+within 30 seconds, parse or compare, a mirror list with no images, no
+container in any input, or a failed write to stdout. Build the binary,
+since `go run` exits 1 for both 1 and 2.
 
 #### How images match
 

@@ -37,9 +37,9 @@
 //
 // It runs offline on exported files. It exits 1 when an image is not
 // covered, and 2 on invalid arguments, an input it cannot read within
-// defaults.FileReadTimeout, parse or compare, no container in any input, or a
-// failed write to stdout. `go run` exits 1 for both, so build the binary to
-// tell them apart.
+// defaults.FileReadTimeout, parse or compare, a mirror list with no images,
+// no container in any input, or a failed write to stdout. `go run` exits 1
+// for both, so build the binary to tell them apart.
 //
 // Usage:
 //
@@ -495,7 +495,12 @@ func (k imageKeys) covers(ref string, byDigest bool) (match, string, error) {
 // parse, holds more than one document, lists no images, or lists an invalid
 // image reference.
 func mirrorKeys(data []byte, servesTaggedDigests bool) (imageKeys, []mirror.ComponentImages, error) {
-	var list mirror.MirrorList
+	// A hauler or zarf export carries an apiVersion, and a yaml or json one
+	// does not.
+	var list struct {
+		mirror.MirrorList `yaml:",inline"`
+		APIVersion        string `yaml:"apiVersion"`
+	}
 	keys := imageKeys{tags: sets.New[string](), digestTags: sets.New[string](), repoDigests: sets.New[string](),
 		digests: sets.New[string](), digestRepos: sets.New[string]()}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
@@ -507,15 +512,26 @@ func mirrorKeys(data []byte, servesTaggedDigests bool) (imageKeys, []mirror.Comp
 		return keys, nil, errors.New(errors.ErrCodeInvalidRequest,
 			"mirror list holds more than one document. Export it with --format yaml or json")
 	}
-	if len(list.Images) == 0 {
-		return keys, nil, errors.New(errors.ErrCodeInvalidRequest,
-			"mirror list has no images. Export it with --format yaml or json")
-	}
 	var warned []mirror.ComponentImages
+	var warnings []string
 	for _, c := range list.Components {
 		if len(c.Warnings) > 0 {
 			warned = append(warned, c)
 		}
+		for _, w := range c.Warnings {
+			warnings = append(warnings, c.Component+": "+w)
+		}
+	}
+	if len(list.Images) == 0 {
+		switch {
+		case list.APIVersion != "":
+			return keys, nil, errors.New(errors.ErrCodeInvalidRequest,
+				fmt.Sprintf("mirror list is a %s document. Export it with --format yaml or json", list.APIVersion))
+		case len(warnings) > 0:
+			return keys, nil, errors.New(errors.ErrCodeInvalidRequest,
+				fmt.Sprintf("mirror list has no images, and its discovery warned %q", warnings))
+		}
+		return keys, nil, errors.New(errors.ErrCodeInvalidRequest, "mirror list has no images")
 	}
 	for _, ref := range list.Images {
 		_, name, tag, digest, err := refKeys(ref)
