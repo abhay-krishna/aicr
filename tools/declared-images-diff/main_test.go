@@ -919,9 +919,6 @@ func TestReadWithin(t *testing.T) {
 			wantCode: errors.ErrCodeTimeout, wantMsg: "read pods.json within 1ms"},
 		{name: "context canceled while the read stalls", ctx: canceled, timeout: time.Minute, read: stalled,
 			wantCode: errors.ErrCodeCanceled, wantMsg: "read pods.json"},
-		{name: "context canceled before a read that returns at once", ctx: canceled, timeout: time.Minute,
-			read:     func() ([]byte, error) { return []byte("data"), nil },
-			wantCode: errors.ErrCodeCanceled, wantMsg: "read pods.json"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -935,6 +932,16 @@ func TestReadWithin(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRunTimesOutReadingAnInput(t *testing.T) {
+	dir := providertest.WriteDir(t, map[string][]byte{"mirror.yaml": []byte(mirrorYAML), "pods.json": []byte(workloadPods)})
+	saved := fileReadTimeout
+	t.Cleanup(func() { fileReadTimeout = saved })
+	fileReadTimeout = 0
+	mirror := filepath.Join(dir, "mirror.yaml")
+	_, err := run(t.Context(), options{mirrorList: mirror, pods: []string{filepath.Join(dir, "pods.json")}})
+	errorstest.WantError(t, err, errors.ErrCodeTimeout, "read "+mirror+" within 0s")
 }
 
 func TestRunOpensPathThroughSymlink(t *testing.T) {

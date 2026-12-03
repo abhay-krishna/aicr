@@ -361,13 +361,16 @@ func run(ctx context.Context, opts options) (result, error) {
 	}, nil
 }
 
+// fileReadTimeout bounds reading each input.
+var fileReadTimeout = defaults.FileReadTimeout
+
 // readBounded returns the contents of path. It returns an
 // ErrCodeInvalidRequest error when path is not a regular file, such as a
 // FIFO, or is larger than defaults.MaxClusterExportBytes, and an
-// ErrCodeTimeout error when reading it takes longer than
-// defaults.FileReadTimeout, such as on a stalled network mount.
+// ErrCodeTimeout error when reading it takes longer than fileReadTimeout,
+// such as on a stalled network mount.
 func readBounded(ctx context.Context, path string) ([]byte, error) {
-	return readWithin(ctx, defaults.FileReadTimeout, path, func() ([]byte, error) { return readFile(path) })
+	return readWithin(ctx, fileReadTimeout, path, func() ([]byte, error) { return readFile(path) })
 }
 
 // readWithin returns the result of read, or an ErrCodeTimeout error naming
