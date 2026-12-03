@@ -960,12 +960,27 @@ func TestReadWithin(t *testing.T) {
 
 func TestRunTimesOutReadingAnInput(t *testing.T) {
 	dir := providertest.WriteDir(t, map[string][]byte{"mirror.yaml": []byte(mirrorYAML), "pods.json": []byte(workloadPods)})
-	saved := fileReadTimeout
-	t.Cleanup(func() { fileReadTimeout = saved })
-	fileReadTimeout = 0
-	mirror := filepath.Join(dir, "mirror.yaml")
-	_, err := run(t.Context(), options{mirrorList: mirror, pods: []string{filepath.Join(dir, "pods.json")}})
-	errorstest.WantError(t, err, errors.ErrCodeTimeout, "read "+mirror+" within 0s")
+	mirror, pods := filepath.Join(dir, "mirror.yaml"), filepath.Join(dir, "pods.json")
+	block := make(chan struct{})
+	savedTimeout, savedRead := fileReadTimeout, readInput
+	t.Cleanup(func() {
+		close(block)
+		fileReadTimeout, readInput = savedTimeout, savedRead
+	})
+	// Long enough for the input that does not stall to be read.
+	fileReadTimeout = 500 * time.Millisecond
+	for _, stalled := range []string{mirror, pods} {
+		t.Run(filepath.Base(stalled), func(t *testing.T) {
+			readInput = func(path string) ([]byte, error) {
+				if path == stalled {
+					<-block
+				}
+				return readFile(path)
+			}
+			_, err := run(t.Context(), options{mirrorList: mirror, pods: []string{pods}})
+			errorstest.WantError(t, err, errors.ErrCodeTimeout, "read "+stalled+" within 500ms")
+		})
+	}
 }
 
 func TestRunOpensPathThroughSymlink(t *testing.T) {
