@@ -289,6 +289,16 @@ func TestRun(t *testing.T) {
 				"example.com/op/pinned@" + otherDigest: {otherDigest}},
 		},
 		{
+			name:          "require digest reports a status digest listed only in another repository",
+			mirror:        "images: [" + pinnedRef + ", example.com/other/x@" + otherDigest + "]\n",
+			requireDigest: true, pods: []string{podList(pod("a", ctr{name: "c", image: pinnedRef, running: true,
+				imageID: "example.com/op/pinned@" + otherDigest}))},
+			want:         []string{"example.com/op/pinned@" + otherDigest},
+			wantMismatch: []string{"ns/a/c"},
+			wantDigests: map[string][]string{pinnedRef: {digest},
+				"example.com/op/pinned@" + otherDigest: {otherDigest}},
+		},
+		{
 			name:          "require digest keeps a pinned container covered when the digest its status reports is listed",
 			mirror:        "images: [example.com/op/app@" + digest + ", example.com/op/app@" + otherDigest + "]\n",
 			requireDigest: true, pods: []string{podList(pod("a", ctr{name: "c", image: "example.com/op/app@" + digest,
