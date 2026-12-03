@@ -134,6 +134,14 @@ func TestRun(t *testing.T) {
 	duplicateStatus.Status.ContainerStatuses = append(duplicateStatus.Status.ContainerStatuses,
 		corev1.ContainerStatus{Name: "c", ImageID: "example.com/op/agent@" + otherDigest})
 
+	// containerd reports the tag of an image pulled by digest as its status
+	// image.
+	taggedStatus := podList(pod("a",
+		ctr{name: "repo", image: pinnedRef, running: true, statusImage: "example.com/op/pinned:1.0",
+			imageID: "example.com/op/pinned@" + digest},
+		ctr{name: "bare", image: pinnedRef, running: true, statusImage: "example.com/op/pinned:1.0", imageID: digest},
+	))
+
 	tests := []struct {
 		name          string
 		mirror        string
@@ -304,6 +312,16 @@ func TestRun(t *testing.T) {
 			requireDigest: true, pods: []string{podList(pod("a", ctr{name: "c", image: "example.com/op/app@" + digest,
 				running: true, imageID: "example.com/op/app@" + otherDigest}))},
 			wantMismatch: []string{"ns/a/c"},
+		},
+		{
+			name:   "running container pinned by digest whose status names a tag is not logged",
+			mirror: mirrorYAML, pods: []string{taggedStatus},
+			wantDigests: map[string][]string{pinnedRef: {digest}},
+		},
+		{
+			name:   "require digest keeps a running pinned container whose status names a tag covered",
+			mirror: mirrorYAML, requireDigest: true, pods: []string{taggedStatus},
+			wantDigests: map[string][]string{pinnedRef: {digest}},
 		},
 		{
 			name:   "running container pinned by digest whose status reports that digest is not logged",
