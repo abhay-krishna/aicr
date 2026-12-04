@@ -92,6 +92,10 @@ import (
 // which prefix a containerID, are accepted too.
 var runtimeIDSchemes = []string{"containerd", "cri-o", "docker", "docker-pullable"}
 
+// mirrorToolAPIVersions are the apiVersions of the hauler and zarf manifests
+// `aicr mirror list` writes, which this command does not read.
+var mirrorToolAPIVersions = []string{"content.hauler.cattle.io/v1", "zarf.dev/v1alpha1"}
+
 // Exit codes of the command.
 const (
 	exitCovered   = 0
@@ -501,8 +505,8 @@ func (k imageKeys) covers(ref string, byDigest bool) (match, string, error) {
 // parse, holds more than one document, lists no images, or lists an invalid
 // image reference.
 func mirrorKeys(data []byte, servesTaggedDigests bool) (imageKeys, []mirror.ComponentImages, error) {
-	// A hauler or zarf export carries an apiVersion, and a yaml or json one
-	// does not.
+	// A hauler or zarf export carries one of mirrorToolAPIVersions, and a
+	// yaml or json one carries no apiVersion.
 	var list struct {
 		mirror.MirrorList `yaml:",inline"`
 		APIVersion        string `yaml:"apiVersion"`
@@ -530,7 +534,7 @@ func mirrorKeys(data []byte, servesTaggedDigests bool) (imageKeys, []mirror.Comp
 	}
 	if len(list.Images) == 0 {
 		switch {
-		case list.APIVersion != "":
+		case slices.Contains(mirrorToolAPIVersions, list.APIVersion):
 			return keys, nil, errors.New(errors.ErrCodeInvalidRequest,
 				fmt.Sprintf("mirror list is a %s document. Export it with --format yaml or json", list.APIVersion))
 		case len(warnings) > 0:

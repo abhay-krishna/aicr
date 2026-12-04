@@ -37,6 +37,7 @@ import (
 	"aicr.run/pkg/defaults"
 	"aicr.run/pkg/errors"
 	"aicr.run/pkg/errors/errorstest"
+	"aicr.run/pkg/mirror"
 	"aicr.run/pkg/recipe/providertest"
 )
 
@@ -99,6 +100,16 @@ func podList(pods ...corev1.Pod) string {
 }
 
 const emptyList = `{"apiVersion": "v1", "kind": "List", "items": []}`
+
+// renderedMirrorList returns an `aicr mirror list --format format` export
+// listing nats.
+func renderedMirrorList(format mirror.Format) string {
+	var b strings.Builder
+	if err := mirror.Render(&b, &mirror.MirrorList{Images: []string{"nats:2.10.21-alpine"}}, format); err != nil {
+		panic(err)
+	}
+	return b.String()
+}
 
 // workloadPods has, in order: an image the list carries by tag only and that
 // runs a digest, the same for a fully named image, an image the list lacks,
@@ -529,20 +540,21 @@ func TestRun(t *testing.T) {
 			wantCode: errors.ErrCodeInvalidRequest, wantMsg: "mirror list has no images", exactMsg: true,
 		},
 		{
-			name: "zarf mirror list",
-			mirror: "apiVersion: zarf.dev/v1alpha1\nkind: ZarfPackageConfig\nmetadata:\n  name: aicr\n" +
-				"components:\n  - name: aicr-images\n    required: true\n    images: [nats:2.10.21-alpine]\n",
-			pods:     []string{workloadPods},
+			name:   "zarf mirror list",
+			mirror: renderedMirrorList(mirror.FormatZarf), pods: []string{workloadPods},
 			wantCode: errors.ErrCodeInvalidRequest, exactMsg: true,
 			wantMsg: "mirror list is a zarf.dev/v1alpha1 document. Export it with --format yaml or json",
 		},
 		{
-			name: "hauler mirror list without charts",
-			mirror: "apiVersion: content.hauler.cattle.io/v1\nkind: Images\nmetadata:\n  name: aicr-images\n" +
-				"spec:\n  images:\n    - name: nats:2.10.21-alpine\n",
-			pods:     []string{workloadPods},
+			name:   "hauler mirror list without charts",
+			mirror: renderedMirrorList(mirror.FormatHauler), pods: []string{workloadPods},
 			wantCode: errors.ErrCodeInvalidRequest, exactMsg: true,
 			wantMsg: "mirror list is a content.hauler.cattle.io/v1 document. Export it with --format yaml or json",
+		},
+		{
+			name:   "pods export passed as the mirror list",
+			mirror: workloadPods, pods: []string{workloadPods},
+			wantCode: errors.ErrCodeInvalidRequest, wantMsg: "mirror list has no images", exactMsg: true,
 		},
 		{
 			name: "mirror list whose every component warned",
