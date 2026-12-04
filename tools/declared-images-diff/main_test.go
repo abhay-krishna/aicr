@@ -284,10 +284,10 @@ func TestRun(t *testing.T) {
 		{
 			name:   "runtime ID schemes",
 			mirror: mirrorYAML, pods: []string{podList(pod("a",
-				ctr{name: "docker", image: agent, imageID: "docker-pullable://example.com/op/agent@" + agentDigest},
+				ctr{name: "docker-pullable", image: agent, imageID: "docker-pullable://example.com/op/agent@" + agentDigest},
 				ctr{name: "containerd", image: agent, imageID: "containerd://example.com/op/agent@" + agentDigest},
-				ctr{name: "crio", image: agent, imageID: "cri-o://example.com/op/agent@" + agentDigest},
-				ctr{name: "dockerd", image: agent, imageID: "docker://example.com/op/agent@" + agentDigest},
+				ctr{name: "cri-o", image: agent, imageID: "cri-o://example.com/op/agent@" + agentDigest},
+				ctr{name: "docker", image: agent, imageID: "docker://example.com/op/agent@" + agentDigest},
 			))},
 			wantTagOnly: []string{agent}, wantDigests: map[string][]string{agent: {agentDigest}},
 		},
