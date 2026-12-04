@@ -163,6 +163,7 @@ func TestRun(t *testing.T) {
 		wantEmpty          []string            // base names of the pods files holding no container
 		wantCode           errors.ErrorCode    // empty when no error is expected
 		wantMsg            string
+		exactMsg           bool // wantMsg is the error's whole message, not a substring
 	}{
 		{
 			name:   "require digest reports every unverified match as not covered",
@@ -525,31 +526,34 @@ func TestRun(t *testing.T) {
 		{
 			name:   "empty mirror list",
 			mirror: "images: []\n", pods: []string{workloadPods},
-			wantCode: errors.ErrCodeInvalidRequest, wantMsg: "mirror list has no images",
+			wantCode: errors.ErrCodeInvalidRequest, wantMsg: "mirror list has no images", exactMsg: true,
 		},
 		{
 			name: "zarf mirror list",
 			mirror: "apiVersion: zarf.dev/v1alpha1\nkind: ZarfPackageConfig\nmetadata:\n  name: aicr\n" +
 				"components:\n  - name: aicr-images\n    required: true\n    images: [nats:2.10.21-alpine]\n",
 			pods:     []string{workloadPods},
-			wantCode: errors.ErrCodeInvalidRequest,
-			wantMsg:  "mirror list is a zarf.dev/v1alpha1 document. Export it with --format yaml or json",
+			wantCode: errors.ErrCodeInvalidRequest, exactMsg: true,
+			wantMsg: "mirror list is a zarf.dev/v1alpha1 document. Export it with --format yaml or json",
 		},
 		{
 			name: "hauler mirror list without charts",
 			mirror: "apiVersion: content.hauler.cattle.io/v1\nkind: Images\nmetadata:\n  name: aicr-images\n" +
 				"spec:\n  images:\n    - name: nats:2.10.21-alpine\n",
 			pods:     []string{workloadPods},
-			wantCode: errors.ErrCodeInvalidRequest,
-			wantMsg:  "mirror list is a content.hauler.cattle.io/v1 document. Export it with --format yaml or json",
+			wantCode: errors.ErrCodeInvalidRequest, exactMsg: true,
+			wantMsg: "mirror list is a content.hauler.cattle.io/v1 document. Export it with --format yaml or json",
 		},
 		{
 			name: "mirror list whose every component warned",
 			mirror: "images: []\ncomponents:\n  - component: gpu-operator\n    type: helm\n    images: []\n" +
-				"    warnings: [\"helm template failed: boom\"]\n",
+				"    warnings: [\"helm template failed: boom\"]\n" +
+				"  - component: network-operator\n    type: helm\n    images: []\n" +
+				"    warnings: [\"helm template failed: bang\"]\n",
 			pods:     []string{workloadPods},
-			wantCode: errors.ErrCodeInvalidRequest,
-			wantMsg:  `mirror list has no images, and its discovery warned ["gpu-operator: helm template failed: boom"]`,
+			wantCode: errors.ErrCodeInvalidRequest, exactMsg: true,
+			wantMsg: `mirror list has no images, and its discovery warned ` +
+				`["gpu-operator: helm template failed: boom" "network-operator: helm template failed: bang"]`,
 		},
 		{
 			name:   "invalid mirror list image",
@@ -593,6 +597,10 @@ func TestRun(t *testing.T) {
 				requireDigest: tt.requireDigest, mirrorTool: cmp.Or(tt.mirrorTool, mirrorToolZarf)})
 			if tt.wantCode != "" {
 				errorstest.WantError(t, err, tt.wantCode, tt.wantMsg)
+				se, ok := stderrors.AsType[*errors.StructuredError](err)
+				if tt.exactMsg && (!ok || se.Message != tt.wantMsg || se.Cause != nil) {
+					t.Errorf("run() error = %q, want exactly %q", err, tt.wantMsg)
+				}
 				return
 			}
 			if err != nil {
